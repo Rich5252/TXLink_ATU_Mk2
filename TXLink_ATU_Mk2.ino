@@ -6,8 +6,8 @@
 #define C3pin A3
 #define C4pin A4
 #define C5pin A5
-#define C6pin A6
-#define CIOpin A7
+#define C6pin 11      //A6 and A7 not output pins
+#define CIOpin 12
 
 #define L0pin 2
 #define L1pin 3
@@ -19,6 +19,7 @@
 #define Lminpin  9   //shorts L4pin, L5pin, L6pin to reduce strays on low L values
 
 #define PWM_PWRpin 10
+#define holdDuty 160
 
 #define S 0     //C on Source side (inductors)
 #define L 1     //C on Load side (caps)
@@ -122,6 +123,9 @@ void setup() {
   pinMode(Lminpin, OUTPUT);
 
   pinMode(PWM_PWRpin, OUTPUT);
+  //TCCR1B = (TCCR1B & 0b11111000) | 0x01;  // Timer1 prescaler 1 -> ~31.4 kHz (D9 & D10)
+  TCCR1B = (TCCR1B & 0b11111000) | 0x02;   // /8 → ~3.9 kHz
+  analogWrite(PWM_PWRpin, holdDuty);              // e.g. ~160 for ~63% from 14.3 V
 
   ReqL = 0;
   ReqC = 0;
@@ -155,7 +159,7 @@ void setup() {
   }
   SetAll();
 
-    digitalWrite(PWM_PWRpin, 1);
+ //   digitalWrite(PWM_PWRpin, 1);
   //analogWrite(PWM_PWRpin, 255);               
 }
 
