@@ -28,10 +28,11 @@
 
 const char* const strSL[] = {"S", "L"};
 
-const int Cpins[] = {C6pin, C5pin, C4pin, C3pin, C2pin, C1pin, C0pin};
+const int Cpins[] = { C0pin, C6pin, C1pin, C5pin, C2pin, C3pin, C4pin };
+const long Cvalues[] = { 675, 329, 163, 74, 41, 18, 10 };
 //nominal binary banks - replace with measured steps (pF, nH) once the caps and coils are in
 //each step must be larger than the sum of all the smaller ones, or {+c} {-c} {+l} {-l} will skip
-const long Cvalues[] = {640, 320, 166, 76, 43, 20, 10};
+    
 
 const int Lpins[] = {L6pin, L5pin, L4pin, L3pin, L2pin, L1pin, L0pin};
 const long Lvalues[] = {1280, 640, 320, 160, 80, 40, 20};
