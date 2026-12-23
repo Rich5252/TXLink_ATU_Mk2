@@ -21,16 +21,20 @@
 #define PWM_PWRpin 10
 #define holdDuty 160
 
+#define relayDelay 3     //ms wait after each relay pull-in, spreads the inrush on the 14.3 V rail
+
 #define S 0     //C on Source side (inductors)
 #define L 1     //C on Load side (caps)
 
-const String strSL[] = {"S", "L"}; 
+const char* const strSL[] = {"S", "L"};
 
 const int Cpins[] = {C6pin, C5pin, C4pin, C3pin, C2pin, C1pin, C0pin};
-const long Cvalues[] = {1000, 470, 220, 100, 47, 22, 10};
+//nominal binary banks - replace with measured steps (pF, nH) once the caps and coils are in
+//each step must be larger than the sum of all the smaller ones, or {+c} {-c} {+l} {-l} will skip
+const long Cvalues[] = {640, 320, 166, 76, 43, 20, 10};
 
 const int Lpins[] = {L6pin, L5pin, L4pin, L3pin, L2pin, L1pin, L0pin};
-const long Lvalues[] = {2000, 965, 475, 225, 100, 60, 30};
+const long Lvalues[] = {1280, 640, 320, 160, 80, 40, 20};
 
 long ReqC = 0;    //requested
 long ReqL = 0;
@@ -50,9 +54,10 @@ bool incrCL = true;
 long rng = 2;
 
 //Preset bands for {Fx} command
+//base tables are held in flash (PROGMEM), use loadBaseTunes() to copy them into last.Tune
 struct defTune {long Fmin; long Fmax; long Lval; long Cval; int SLval;};
 
-const defTune TuneBase0[] = {7000000, 7200000, 1765, 769, L,
+const defTune TuneBase0[] PROGMEM = {7000000, 7200000, 1765, 769, L,
                       10100000, 10150000, 665, 492, S,
                       14000000, 14350000, 100, 470, S,
                       18068000, 18168000, 475, 0, S,
@@ -70,7 +75,7 @@ const defTune TuneBase0[] = {7000000, 7200000, 1765, 769, L,
                       0, 1000000000, 0, 0, L             //spare
                       };
 
-const defTune TuneBase1[] = {7000000, 7200000, 1765, 769, L,
+const defTune TuneBase1[] PROGMEM = {7000000, 7200000, 1765, 769, L,
                         10100000, 10150000, 665, 492, S,
                         14000000, 14350000, 100, 470, S,
                         18068000, 18168000, 475, 0, S,
@@ -93,7 +98,8 @@ const int nBanks = 2;
 struct eepromStore {char check[3]; long Lval; long Cval; int SLval; long CurF; int CurTuneBank; defTune Tune[nBanks][ndefTune];};
 eepromStore last;
 
-String strCommand = "";       //build commands one char at a time
+char strCommand[16] = "";     //build commands one char at a time, chars that do not fit are dropped
+byte cmdLen = 0;
 
 
 void setup() {
@@ -101,7 +107,7 @@ void setup() {
 
   Serial.begin(115200);
   //while (!Serial) ;
-  Serial.println("{~ATU2}");
+  Serial.println(F("{~ATU2}"));
   //Serial.setTimeout(100);
   
   pinMode(C0pin, OUTPUT);
@@ -151,11 +157,7 @@ void setup() {
     last.SLval = ReqSL;
     last.CurF = nCurFreq;
     last.CurTuneBank  = CurTuneBank;
-    for (int i = 0; i < ndefTune; i++)
-    {
-      last.Tune[0][i] = TuneBase0[i];
-      last.Tune[1][i] = TuneBase1[i];
-    }
+    loadBaseTunes();
     saveToEEPROM(0, last);
   }
   SetAll();
@@ -180,53 +182,45 @@ void ProcessSerialIn()
   //this command is echoed by TXLink when it gets freq from SDRuno Plugin
   
   char nextChar = 0;
-  String nextStrChar = "";
 
   while (Serial.available())
   {
-    nextStrChar = "";
     nextChar = Serial.read();
 
-    nextStrChar = String(nextChar);
-    Serial.print(nextStrChar);
-    if (nextStrChar == "{")
+    Serial.print(nextChar);
+    if (nextChar == '{')
     {
-      strCommand = "";
+      clearCommand();
     }
-    else if (nextStrChar ==  "}")
+    else if (nextChar == '}')
     {  
-      if (strCommand == "f")
+      if (strcmp(strCommand, "f") == 0)
       {
         //"f" with no number - use current freq
         FindTune(nCurFreq, CurTuneBank, true);
-        strCommand = "";        
+        clearCommand();        
       }
-      else if (strCommand.startsWith("f"))     //TX frequency
+      else if (strCommand[0] == 'f')     //TX frequency
       {
         //new frequency complete
-        String Freq = strCommand.substring(1);
-        long nFreq = Freq.toInt();
+        long nFreq = atol(strCommand + 1);
         FindTune(nFreq, CurTuneBank, false);
-        strCommand = "";
+        clearCommand();
       }
-      else if (strCommand.startsWith("b"))
+      else if (strCommand[0] == 'b')
       {
         //swap current tune bank
         CurTuneBank == 0 ? CurTuneBank = 1: CurTuneBank = 0;
         FindTune(nCurFreq, CurTuneBank, true);    //reset from new last.Tune bank
-        strCommand = "";
+        clearCommand();
       }               
-      else if (strCommand.startsWith("r"))
+      else if (strCommand[0] == 'r')
       {
         //reset to the base tune set
-        for (int i = 0; i < ndefTune; i++)
-        {
-          last.Tune[0][i] = TuneBase0[i];
-          last.Tune[1][i] = TuneBase1[i];
-        }
+        loadBaseTunes();
         FindTune(nCurFreq, CurTuneBank, true);   //reset current settings
       }
-      else if (strCommand.startsWith("i"))
+      else if (strCommand[0] == 'i')
       {
         ReqSL = S;
         incrC = 0;
@@ -234,7 +228,7 @@ void ProcessSerialIn()
         incrCL = true;
         SetAll();
       }
-      else if (strCommand.startsWith("o"))
+      else if (strCommand[0] == 'o')
       {
         ReqSL = L;
         incrC = 0;
@@ -242,48 +236,48 @@ void ProcessSerialIn()
         incrCL = true;
         SetAll();
       }
-      else if (strCommand.startsWith("c"))
+      else if (strCommand[0] == 'c')
       {
-        ReqC = strCommand.substring(1).toInt();
+        ReqC = atol(strCommand + 1);
         incrC = 0;
         incrL = 0;
         incrCL = true;
         SetAll();
       }
-      else if (strCommand.startsWith("l"))
+      else if (strCommand[0] == 'l')
       {
-        ReqL = strCommand.substring(1).toInt();
+        ReqL = atol(strCommand + 1);
         incrC = 0;
         incrL = 0;
         incrCL = true;
         SetAll();
       }
-      else if (strCommand.startsWith("+c"))
+      else if (strncmp(strCommand, "+c", 2) == 0)
       {
         ReqC = bToC(++bCurC);
         Serial.println(ReqC);
         SetAll();
       }
-      else if (strCommand.startsWith("-c"))
+      else if (strncmp(strCommand, "-c", 2) == 0)
       {
         ReqC = bToC(--bCurC);
         SetAll();
       }
-      else if (strCommand.startsWith("+l"))
+      else if (strncmp(strCommand, "+l", 2) == 0)
       {
         ReqL = bToL(++bCurL);
         SetAll();
       }
-      else if (strCommand.startsWith("-l"))
+      else if (strncmp(strCommand, "-l", 2) == 0)
       {
         ReqL = bToL(--bCurL);
         SetAll();
       }
-      else if (strCommand.startsWith("?"))
+      else if (strCommand[0] == '?')
       {
         SetAll();
       }
-      else if (strCommand.startsWith("s"))
+      else if (strCommand[0] == 's')
       {
         //update last.Tune data to current settings and save
         //find freq index
@@ -305,35 +299,60 @@ void ProcessSerialIn()
 
               //update eprom where required
               saveToEEPROM(0, last);
-              Serial.print("F ="); Serial.print(nCurFreq); Serial.println(" current saved in eeprom");
+              Serial.print(F("F =")); Serial.print(nCurFreq); Serial.println(F(" current saved in eeprom"));
               break;
           }
         }
       }
-      else if (strCommand.startsWith("p"))
+      else if (strCommand[0] == 'p')
       {
         //print out stored settings
-        Serial.println(); Serial.print("TuneBank = "); Serial.println(CurTuneBank);
+        Serial.println(); Serial.print(F("TuneBank = ")); Serial.println(CurTuneBank);
         for (int i = 0; i < ndefTune; i++)
         {
          
          Serial.print(last.Tune[CurTuneBank][i].Fmin);
-         Serial.print(", "); Serial.print(last.Tune[CurTuneBank][i].Fmax);
-         Serial.print(", "); Serial.print(last.Tune[CurTuneBank][i].Lval);
-         Serial.print(", "); Serial.print(last.Tune[CurTuneBank][i].Cval);
-         Serial.print(", "); Serial.print(strSL[last.Tune[CurTuneBank][i].SLval]);
-         if (i < ndefTune - 1) {Serial.print(",");}
-         Serial.println("");
+         Serial.print(F(", ")); Serial.print(last.Tune[CurTuneBank][i].Fmax);
+         Serial.print(F(", ")); Serial.print(last.Tune[CurTuneBank][i].Lval);
+         Serial.print(F(", ")); Serial.print(last.Tune[CurTuneBank][i].Cval);
+         Serial.print(F(", ")); Serial.print(strSL[last.Tune[CurTuneBank][i].SLval]);
+         if (i < ndefTune - 1) {Serial.print(F(","));}
+         Serial.println();
         }
       }
-      strCommand = "";
+      clearCommand();
     }
     else
     {
       //add next char to string
-      strCommand = strCommand + nextStrChar;
+      if (cmdLen < sizeof(strCommand) - 1)
+      {
+        strCommand[cmdLen++] = nextChar;
+        strCommand[cmdLen] = 0;
+      }
     }
   }
+}
+
+void clearCommand()
+{
+  cmdLen = 0;
+  strCommand[0] = 0;
+}
+
+void loadBaseTunes()
+{
+  //copy the base tune tables from flash into the working set
+  memcpy_P(last.Tune[0], TuneBase0, sizeof(TuneBase0));
+  memcpy_P(last.Tune[1], TuneBase1, sizeof(TuneBase1));
+}
+
+void setRelay(int pin, int on)
+{
+  //wait only when a relay is actually being turned on
+  bool pullIn = on && !digitalRead(pin);
+  digitalWrite(pin, on);
+  if (pullIn) {delay(relayDelay);}
 }
 
 bool FindTune(long Freq, int TuneBank, bool setAlways)
@@ -360,14 +379,14 @@ bool FindTune(long Freq, int TuneBank, bool setAlways)
       return true;  
     }
   }
-  Serial.print(Freq); Serial.println(" not found");
+  Serial.print(Freq); Serial.println(F(" not found"));
   return false;
 }
 
 void SetAll()
 {
-      Serial.print("f = "); Serial.println(nCurFreq);
-      Serial.print("b = "); Serial.println(CurTuneBank);
+      Serial.print(F("f = ")); Serial.println(nCurFreq);
+      Serial.print(F("b = ")); Serial.println(CurTuneBank);
       SetL(ReqL, incrL);
       SetC(ReqC, incrC, ReqSL);
     
@@ -403,14 +422,14 @@ void SetC(long pF, long incr, int SL)
     //set pins
     for (i = 0; i < 7; i++)
     {
-      digitalWrite(Cpins[i], bitRead(b, 6 - i));
+      setRelay(Cpins[i], bitRead(b, 6 - i));
       actual = actual + Cvalues[i] * bitRead(b, 6 - i);
     }
-    digitalWrite(CIOpin, SL);
+    setRelay(CIOpin, SL);
     
     bCurC = b;
     CurC = actual;
-    Serial.print("C = "); Serial.print(b, BIN); Serial.print(" "); Serial.print(actual); Serial.print(" "); Serial.println(strSL[SL]);
+    Serial.print(F("C = ")); Serial.print(b, BIN); Serial.print(F(" ")); Serial.print(actual); Serial.print(F(" ")); Serial.println(strSL[SL]);
 }
 
 
@@ -433,17 +452,23 @@ void SetL(long nH, long incr)
     }
 
     b = b + incr;
-    
+
+    //Lmin relay shorts out L4, L5, L6 when none of them is in use
+    //NC contact, like all the L relays: 0 = shorted, 1 = contact open, L in circuit
+    bool lowL = (b & 0b1110000) == 0;
+    if (lowL) {setRelay(Lminpin, 0);}      //apply the short before the high L relays drop out
+
     //set pins
     for (i = 0; i < 7; i++)
     {
-      digitalWrite(Lpins[i], bitRead(b, 6 - i));
+      setRelay(Lpins[i], bitRead(b, 6 - i));
       actual = actual + Lvalues[i] * bitRead(b, 6 - i);
     } 
+    if (!lowL) {setRelay(Lminpin, 1);}     //open the short once the L relays are set
 
     bCurL = b;
     CurL = actual;
-    Serial.print("L = "); Serial.print(b, BIN); Serial.print(" "); Serial.println(actual);
+    Serial.print(F("L = ")); Serial.print(b, BIN); Serial.print(F(" ")); Serial.println(actual);
 }
 
 int bToC(int bC)
