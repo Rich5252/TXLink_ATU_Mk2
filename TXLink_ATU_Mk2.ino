@@ -130,10 +130,6 @@ void setup() {
   pinMode(Lminpin, OUTPUT);
 
   pinMode(PWM_PWRpin, OUTPUT);
-  //TCCR1B = (TCCR1B & 0b11111000) | 0x01;  // Timer1 prescaler 1 -> ~31.4 kHz (D9 & D10)
-  TCCR1B = (TCCR1B & 0b11111000) | 0x02;   // /8 → ~3.9 kHz
-  //analogWrite(PWM_PWRpin, 10);              // e.g. ~160 for ~63% from 14.3 V
-  digitalWrite(PWM_PWRpin, 1);
 
   ReqL = 0;
   ReqC = 0;
@@ -388,8 +384,13 @@ void SetAll()
 {
       Serial.print(F("f = ")); Serial.println(nCurFreq);
       Serial.print(F("b = ")); Serial.println(CurTuneBank);
+
+      digitalWrite(PWM_PWRpin, HIGH);   // short the resistor: full voltage
+      delay(2);
       SetL(ReqL, incrL);
       SetC(ReqC, incrC, ReqSL);
+      delay(30);                        // let the relays pull in
+      digitalWrite(PWM_PWRpin, LOW);    // resistor back in: hold
     
       //update EEPROM if needed
       last.Cval = ReqC;
