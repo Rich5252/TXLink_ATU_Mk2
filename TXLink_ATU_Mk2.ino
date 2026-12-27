@@ -9,14 +9,14 @@
 #define C6pin 11      //A6 and A7 not output pins
 #define CIOpin 12
 
-#define L0pin 2
-#define L1pin 3
-#define L2pin 4
+#define L0pin 9
+#define L1pin 8
+#define L2pin 7
 #define L3pin 5
 #define L4pin 6
-#define L5pin 7
-#define L6pin 8
-#define Lminpin  9   //shorts L4pin, L5pin, L6pin to reduce strays on low L values
+#define L5pin 4
+#define L6pin 3
+#define Lminpin  2   //shorts L4pin, L5pin, L6pin to reduce strays on low L values
 
 #define PWM_PWRpin 10
 #define holdDuty 160
@@ -457,7 +457,7 @@ void SetL(long nH, long incr)
 
     //Lmin relay shorts out L4, L5, L6 when none of them is in use
     //NC contact, like all the L relays: 0 = shorted, 1 = contact open, L in circuit
-    bool lowL = (b & 0b1110000) == 0;
+    bool lowL = (b & 0b1101000) == 0;
     if (lowL) {setRelay(Lminpin, 0);}      //apply the short before the high L relays drop out
 
     //set pins
