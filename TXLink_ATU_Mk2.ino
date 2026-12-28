@@ -23,10 +23,10 @@ const char* const strSL[] = {"L", "S"};
 #define L0pin 9     //nom 20nH
 #define L1pin 8     //nom 40nH
 #define L2pin 7     //nom 80nH
-#define L3pin 5     //nom 320nH     (swapped in error during hardware build.
-#define L4pin 6     //nom 160nH
+#define L3pin 5     //nom 160nH
+#define L4pin 6     //nom 320nH
 #define L5pin 4     //nom 640nH
-#define L6pin 3     //nom 1280nH (~3000nH for 7MHz
+#define L6pin 3     //nom 2751 for 7MHz match
 #define Lminpin  2   //shorts L3pin, L5pin, L6pin to reduce strays on low L values
 
 //When enabled the resistor is switched out for latching
@@ -38,14 +38,12 @@ const char* const strSL[] = {"L", "S"};
 
 const int Cpins[] = { C6pin, C5pin, C4pin, C3pin, C2pin, C1pin, C0pin };
 const long Cvalues[] = { 675, 329, 163, 74, 41, 18, 10 };
-const long Cresidual = 34;        //residual capacitance of the relay and PCB tracks, added to the sum of the C values selected
 //nominal binary banks - replace with measured steps (pF, nH) once the caps and coils are in
 //each step must be larger than the sum of all the smaller ones, or {+c} {-c} {+l} {-l} will skip
     
 
 const int Lpins[] = {L6pin, L5pin, L4pin, L3pin, L2pin, L1pin, L0pin};
-const long Lvalues[] = {3801, 643, 322, 159, 84, 42, 18};
-const long Lresidual = 79;        //residual inductance of the relay and PCB tracks, added to the sum of the L values selected
+const long Lvalues[] = {2751, 643, 322, 159, 84, 42, 18};
 
 long ReqC = 0;    //requested
 long ReqL = 0;
