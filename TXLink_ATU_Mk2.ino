@@ -1,41 +1,49 @@
 #include <EEPROM.h>
 
-#define C0pin A0
-#define C1pin A1
-#define C2pin A2
-#define C3pin A3
-#define C4pin A4
-#define C5pin A5
-#define C6pin 11      //A6 and A7 not output pins
-#define CIOpin 12
+//note: all relay pin output states: 0 = relay released, 1 = relay pulled in
+// C relays pull in to enable a capacitor
+//A6 and A7 not output pins
+#define C0pin A4    //nom 10pF
+#define C1pin A3    //nom 18pF
+#define C2pin A2    //nom 41pF
+#define C3pin A5    //nom 74pF
+#define C4pin A1    //nom 163pF
+#define C5pin 11    //nom 329pF
+#define C6pin A0    //nom 675pF
 
-#define L0pin 9
-#define L1pin 8
-#define L2pin 7
-#define L3pin 5
-#define L4pin 6
-#define L5pin 4
-#define L6pin 3
+#define CIOpin 12   //switches C between Source and Load side
+//pin output state, 0 = relay released, 1 = relay pulled in
+#define S 1     //C on Source (TX) side
+#define L 0     //C on Load (ANT) side
+
+const char* const strSL[] = {"L", "S"};
+
+//all L relays pull in to enable an inductor
+// Lminpin shorts L4, L5, L6 to reduce stray inductance when low L values are selected
+#define L0pin 9     //nom 20nH
+#define L1pin 8     //nom 40nH
+#define L2pin 7     //nom 80nH
+#define L3pin 5     //nom 160nH
+#define L4pin 6     //nom 320nH
+#define L5pin 4     //nom 640nH
+#define L6pin 3     //nom 1280nH (~3000nH for 7MHz
 #define Lminpin  2   //shorts L4pin, L5pin, L6pin to reduce strays on low L values
 
+//When enabled the resistor is switched out for latching
 #define PWM_PWRpin 10
-#define holdDuty 160
 
 #define relayDelay 3     //ms wait after each relay pull-in, spreads the inrush on the 14.3 V rail
 
-#define S 0     //C on Source side (inductors)
-#define L 1     //C on Load side (caps)
 
-const char* const strSL[] = {"S", "L"};
 
-const int Cpins[] = { C0pin, C6pin, C1pin, C5pin, C2pin, C3pin, C4pin };
+const int Cpins[] = { C6pin, C5pin, C4pin, C3pin, C2pin, C1pin, C0pin };
 const long Cvalues[] = { 675, 329, 163, 74, 41, 18, 10 };
 //nominal binary banks - replace with measured steps (pF, nH) once the caps and coils are in
 //each step must be larger than the sum of all the smaller ones, or {+c} {-c} {+l} {-l} will skip
     
 
 const int Lpins[] = {L6pin, L5pin, L4pin, L3pin, L2pin, L1pin, L0pin};
-const long Lvalues[] = {1280, 640, 320, 160, 80, 40, 20};
+const long Lvalues[] = {3000, 640, 320, 160, 80, 40, 20};
 
 long ReqC = 0;    //requested
 long ReqL = 0;
