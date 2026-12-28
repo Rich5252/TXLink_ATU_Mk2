@@ -19,7 +19,7 @@
 const char* const strSL[] = {"L", "S"};
 
 //all L relays pull in to enable an inductor
-// Lminpin shorts L4, L5, L6 to reduce stray inductance when low L values are selected
+// Lminpin shorts L3, L5, L6 to reduce stray inductance when low L values are selected
 #define L0pin 9     //nom 20nH
 #define L1pin 8     //nom 40nH
 #define L2pin 7     //nom 80nH
@@ -27,7 +27,7 @@ const char* const strSL[] = {"L", "S"};
 #define L4pin 6     //nom 160nH
 #define L5pin 4     //nom 640nH
 #define L6pin 3     //nom 1280nH (~3000nH for 7MHz
-#define Lminpin  2   //shorts L4pin, L5pin, L6pin to reduce strays on low L values
+#define Lminpin  2   //shorts L3pin, L5pin, L6pin to reduce strays on low L values
 
 //When enabled the resistor is switched out for latching
 #define PWM_PWRpin 10
@@ -38,12 +38,14 @@ const char* const strSL[] = {"L", "S"};
 
 const int Cpins[] = { C6pin, C5pin, C4pin, C3pin, C2pin, C1pin, C0pin };
 const long Cvalues[] = { 675, 329, 163, 74, 41, 18, 10 };
+const long Cresidual = 34;        //residual capacitance of the relay and PCB tracks, added to the sum of the C values selected
 //nominal binary banks - replace with measured steps (pF, nH) once the caps and coils are in
 //each step must be larger than the sum of all the smaller ones, or {+c} {-c} {+l} {-l} will skip
     
 
 const int Lpins[] = {L6pin, L5pin, L4pin, L3pin, L2pin, L1pin, L0pin};
-const long Lvalues[] = {3000, 640, 320, 160, 80, 40, 20};
+const long Lvalues[] = {3801, 643, 322, 159, 84, 42, 18};
+const long Lresidual = 79;        //residual inductance of the relay and PCB tracks, added to the sum of the L values selected
 
 long ReqC = 0;    //requested
 long ReqL = 0;
@@ -291,8 +293,9 @@ void ProcessSerialIn()
           if (nCurFreq >= last.Tune[CurTuneBank][i].Fmin && nCurFreq <= last.Tune[CurTuneBank][i].Fmax)
           {
               //found it
-              last.Tune[CurTuneBank][i].Lval = ReqL;
-              last.Tune[CurTuneBank][i].Cval = ReqC;
+              //store the actual values set by the relays, not the values requested
+              last.Tune[CurTuneBank][i].Lval = CurL;
+              last.Tune[CurTuneBank][i].Cval = CurC;
               last.Tune[CurTuneBank][i].SLval = ReqSL;
 
               if (last.Tune[CurTuneBank][i].Fmin == 0)   //special case of pass through
@@ -304,7 +307,9 @@ void ProcessSerialIn()
 
               //update eprom where required
               saveToEEPROM(0, last);
-              Serial.print(F("F =")); Serial.print(nCurFreq); Serial.println(F(" current saved in eeprom"));
+              Serial.print(F("F =")); Serial.print(nCurFreq);
+              if (last.Tune[CurTuneBank][i].Fmin == 0) {Serial.println(F(" NOT saved - outside the tune bands, pass through only"));}
+              else {Serial.println(F(" current saved in eeprom"));}
               break;
           }
         }
@@ -324,6 +329,11 @@ void ProcessSerialIn()
          if (i < ndefTune - 1) {Serial.print(F(","));}
          Serial.println();
         }
+        //current relay settings, may not have been saved
+        Serial.print(F("Live now: f = ")); Serial.print(nCurFreq);
+        Serial.print(F(", L = ")); Serial.print(CurL);
+        Serial.print(F(", C = ")); Serial.print(CurC);
+        Serial.print(F(", ")); Serial.println(strSL[ReqSL]);
       }
       clearCommand();
     }
@@ -463,7 +473,7 @@ void SetL(long nH, long incr)
 
     b = b + incr;
 
-    //Lmin relay shorts out L4, L5, L6 when none of them is in use
+    //Lmin relay shorts out L3, L5, L6 when none of them is in use
     //NC contact, like all the L relays: 0 = shorted, 1 = contact open, L in circuit
     bool lowL = (b & 0b1101000) == 0;
     if (lowL) {setRelay(Lminpin, 0);}      //apply the short before the high L relays drop out
