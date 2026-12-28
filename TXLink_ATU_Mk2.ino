@@ -23,8 +23,8 @@ const char* const strSL[] = {"L", "S"};
 #define L0pin 9     //nom 20nH
 #define L1pin 8     //nom 40nH
 #define L2pin 7     //nom 80nH
-#define L3pin 5     //nom 160nH
-#define L4pin 6     //nom 320nH
+#define L3pin 5     //nom 320nH     (swapped in error during hardware build.
+#define L4pin 6     //nom 160nH
 #define L5pin 4     //nom 640nH
 #define L6pin 3     //nom 1280nH (~3000nH for 7MHz
 #define Lminpin  2   //shorts L4pin, L5pin, L6pin to reduce strays on low L values
