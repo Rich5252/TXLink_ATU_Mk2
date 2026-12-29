@@ -37,13 +37,16 @@ const char* const strSL[] = {"L", "S"};
 
 
 const int Cpins[] = { C6pin, C5pin, C4pin, C3pin, C2pin, C1pin, C0pin };
-const long Cvalues[] = { 675, 329, 163, 74, 41, 18, 10 };
+const long Cvalues[] = { 675, 329, 163, 74, 41, 18, 10 };   //pF values measured minus residual (5MHz)
+const long Cresidual = 34;                                  //pF value measured at C = 0
 //nominal binary banks - replace with measured steps (pF, nH) once the caps and coils are in
 //each step must be larger than the sum of all the smaller ones, or {+c} {-c} {+l} {-l} will skip
     
 
 const int Lpins[] = {L6pin, L5pin, L4pin, L3pin, L2pin, L1pin, L0pin};
-const long Lvalues[] = {2751, 643, 322, 159, 84, 42, 18};
+const long Lvalues[] = {2971, 638, 322, 159, 84, 42, 18};   //nH values measured minus residual (5MHz)
+                                                            //L6 at 7.2MHz ~ 3150 - 79 = 3071 nH
+const long Lresidual = 79;                                  //nH measured at L = 0
 
 long ReqC = 0;    //requested
 long ReqL = 0;
