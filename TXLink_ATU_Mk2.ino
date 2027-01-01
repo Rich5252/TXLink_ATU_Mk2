@@ -378,6 +378,8 @@ bool FindTune(long Freq, int TuneBank, bool setAlways)
     if (Freq >= last.Tune[TuneBank][i].Fmin && Freq <= last.Tune[TuneBank][i].Fmax)
     {
       //band found
+      nCurFreq = Freq;      // 2027-01-01: always track the TX frequency, so "f =" in every reply is the current one
+                            // (it used to change only when the band slot changed, and showed a stale frequency)
       if ( i != lastTune || setAlways)
       {
         ReqL = last.Tune[TuneBank][i].Lval;
